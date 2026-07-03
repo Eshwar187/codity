@@ -1,0 +1,577 @@
+{
+	"info": {
+		"_postman_id": "841b9d10-8b65-4f4b-8e3b-d72b22bb86cd",
+		"name": "Codity Job Scheduler",
+		"description": "API collection for testing and verifying the distributed job scheduler platform.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Register Tenant",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"const response = pm.response.json();",
+							"if (response.token) {",
+							"    pm.collectionVariables.set(\"token\", response.token);",
+							"    console.log(\"Saved User JWT Token to collection variable 'token'\");",
+							"}",
+							"if (response.project) {",
+							"    pm.collectionVariables.set(\"projectId\", response.project.id);",
+							"    console.log(\"Saved Project ID to collection variable 'projectId'\");",
+							"    if (response.project.api_key) {",
+							"        pm.collectionVariables.set(\"apiKey\", response.project.api_key);",
+							"        console.log(\"Saved Project API Key to collection variable 'apiKey'\");",
+							"    }",
+							"}"
+						],
+						"type": "javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"email\": \"owner@codity.com\",\n  \"password\": \"securepassword123\",\n  \"org_name\": \"Acme Corp\",\n  \"project_name\": \"Production Scheduler\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/auth/register",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"auth",
+						"register"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "2. Login User",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"const response = pm.response.json();",
+							"if (response.token) {",
+							"    pm.collectionVariables.set(\"token\", response.token);",
+							"    console.log(\"Updated User JWT Token to collection variable 'token'\");",
+							"}"
+						],
+						"type": "javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"email\": \"owner@codity.com\",\n  \"password\": \"securepassword123\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/auth/login",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"auth",
+						"login"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "3. Create Queue",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"const response = pm.response.json();",
+							"if (response.queue) {",
+							"    pm.collectionVariables.set(\"queueId\", response.queue.id);",
+							"    console.log(\"Saved Queue ID to collection variable 'queueId'\");",
+							"}"
+						],
+						"type": "javascript"
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"name\": \"high-priority-billing\",\n  \"concurrency_limit\": 3\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/projects/{{projectId}}/queues",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"projects",
+						"{{projectId}}",
+						"queues"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "4. Pause/Resume Queue",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "PATCH",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"is_paused\": false,\n  \"concurrency_limit\": 4\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/queues/{{queueId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"queues",
+						"{{queueId}}"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "5. Submit Immediate Job (Idempotent)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"const response = pm.response.json();",
+							"if (response.job) {",
+							"    pm.collectionVariables.set(\"jobId\", response.job.id);",
+							"    console.log(\"Saved Job ID to collection variable 'jobId'\");",
+							"}"
+						],
+						"type": "javascript"
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{apiKey}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"payload\": {\n    \"transaction_id\": \"tx_998877\",\n    \"amount\": 250.00,\n    \"duration\": 2000,\n    \"fail\": false\n  },\n  \"priority\": 10,\n  \"idempotency_key\": \"payment_tx_998877\",\n  \"max_attempts\": 3\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/queues/{{queueId}}/jobs",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"queues",
+						"{{queueId}}",
+						"jobs"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "6. Submit Failing Job (DLQ Testing)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"const response = pm.response.json();",
+							"if (response.job) {",
+							"    pm.collectionVariables.set(\"jobId\", response.job.id);",
+							"    console.log(\"Saved Failing Job ID to collection variable 'jobId'\");",
+							"}"
+						],
+						"type": "javascript"
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{apiKey}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"payload\": {\n    \"fail\": true,\n    \"error_message\": \"Out of memory crash on worker\"\n  },\n  \"priority\": 5,\n  \"max_attempts\": 2\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/queues/{{queueId}}/jobs",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"queues",
+						"{{queueId}}",
+						"jobs"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "7. Submit Delayed Job",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{apiKey}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"payload\": {\n    \"backup_id\": \"bk_daily\"\n  },\n  \"run_at\": \"2026-12-31T23:59:59.000Z\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/queues/{{queueId}}/jobs",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"queues",
+						"{{queueId}}",
+						"jobs"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "8. Submit Batch Jobs",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{apiKey}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "[\n  { \"payload\": { \"index\": 1, \"duration\": 500 } },\n  { \"payload\": { \"index\": 2, \"duration\": 1200 } }\n]",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/queues/{{queueId}}/jobs",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"queues",
+						"{{queueId}}",
+						"jobs"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "9. Create Recurring Scheduled Job (Cron)",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{apiKey}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"cron\": \"*/5 * * * *\",\n  \"name\": \"Every 5 Minutes DB Cleanup\",\n  \"payload\": {\n    \"action\": \"vacuum\"\n  }\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/queues/{{queueId}}/jobs",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"queues",
+						"{{queueId}}",
+						"jobs"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "10. Get Job Detail & Logs",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{apiKey}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/jobs/{{jobId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"jobs",
+						"{{jobId}}"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "11. Requeue Failed Job / DLQ Entry",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{apiKey}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/jobs/{{jobId}}/retry",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"jobs",
+						"{{jobId}}",
+						"retry"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "12. Get Queue Stats",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/queues/{{queueId}}/stats",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"queues",
+						"{{queueId}}",
+						"stats"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "13. List Workers",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/workers",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"workers"
+					]
+				}
+			},
+			"response": []
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:3000/api/v1",
+			"type": "string"
+		},
+		{
+			"key": "token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "projectId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "apiKey",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "queueId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "jobId",
+			"value": "",
+			"type": "string"
+		}
+	]
+}

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Codity Job Scheduler Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Connection Status Indicator -->
+  <div id="status-bar" class="status-bar">
+    <div class="status-indicator">
+      <span id="socket-dot" class="dot disconnected"></span>
+      <span id="socket-text">WebSocket: Disconnected</span>
+    </div>
+  </div>
+
+  <!-- AUTH SCREEN -->
+  <div id="auth-screen" class="container auth-container">
+    <div class="card auth-card">
+      <h1 class="logo">Codity</h1>
+      <p class="subtitle">Distributed Job Scheduling Platform</p>
+      
+      <div class="tabs">
+        <button id="tab-btn-login" class="tab-btn active" onclick="switchAuthTab('login')">Log In</button>
+        <button id="tab-btn-register" class="tab-btn" onclick="switchAuthTab('register')">Register Tenant</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="login-email">Email Address</label>
+          <input type="email" id="login-email" required placeholder="owner@codity.com">
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" required placeholder="••••••••">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label for="reg-email">Email Address</label>
+          <input type="email" id="reg-email" required placeholder="email@example.com">
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Password</label>
+          <input type="password" id="reg-password" required placeholder="••••••••">
+        </div>
+        <div class="form-group">
+          <label for="reg-org">Organization Name</label>
+          <input type="text" id="reg-org" required placeholder="Acme Corp">
+        </div>
+        <div class="form-group">
+          <label for="reg-project">Initial Project Name</label>
+          <input type="text" id="reg-project" required placeholder="Default Project">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Create Tenant Account</button>
+      </form>
+      
+      <div id="auth-error" class="error-msg hidden"></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD SCREEN -->
+  <div id="dashboard-screen" class="hidden">
+    <!-- Navbar -->
+    <header class="header">
+      <div class="header-left">
+        <h1 class="logo">Codity</h1>
+        <div class="project-selector-container">
+          <select id="project-selector" onchange="handleProjectChange()">
+            <!-- Loaded dynamically -->
+          </select>
+        </div>
+      </div>
+      <div class="header-right">
+        <span id="user-display" class="user-display">owner@codity.com</span>
+        <button class="btn btn-secondary btn-sm" onclick="handleLogout()">Log Out</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="dashboard-layout">
+      <!-- Sidebar Navigation -->
+      <aside class="sidebar">
+        <nav class="nav">
+          <button id="nav-btn-queues" class="nav-item active" onclick="switchNav('queues')">
+            <span class="icon">📊</span> Queues &amp; Stats
+          </button>
+          <button id="nav-btn-jobs" class="nav-item" onclick="switchNav('jobs')">
+            <span class="icon">🎯</span> Job Explorer
+          </button>
+          <button id="nav-btn-workers" class="nav-item" onclick="switchNav('workers')">
+            <span class="icon">🤖</span> Worker Monitor
+          </button>
+          <button id="nav-btn-submit" class="nav-item" onclick="switchNav('submit')">
+            <span class="icon">📥</span> Submit Job
+          </button>
+        </nav>
+
+        <div class="project-key-box">
+          <h3>Project API Credentials</h3>
+          <p class="key-desc">Use this API key in worker headers (Bearer Auth):</p>
+          <div class="api-key-display">
+            <code id="api-key-code">sk_live_...</code>
+            <button class="btn btn-copy" onclick="copyApiKey()">Copy</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Content Area -->
+      <main class="main-content">
+        <!-- Queues View -->
+        <section id="view-queues" class="view">
+          <div class="view-header">
+            <h2>Queues &amp; Statistics</h2>
+            <button class="btn btn-primary" onclick="showCreateQueueModal()">+ Create Queue</button>
+          </div>
+
+          <div id="queues-list" class="grid-cards">
+            <!-- Loaded dynamically -->
+          </div>
+        </section>
+
+        <!-- Job Explorer View -->
+        <section id="view-jobs" class="view hidden">
+          <div class="view-header">
+            <h2>Job Explorer Feed</h2>
+            <div class="filters">
+              <select id="filter-queue" onchange="loadJobs()">
+                <option value="">All Queues</option>
+              </select>
+              <select id="filter-status" onchange="loadJobs()">
+                <option value="">All Statuses</option>
+                <option value="queued">Queued</option>
+                <option value="claimed">Claimed</option>
+                <option value="running">Running</option>
+                <option value="completed">Completed</option>
+                <option value="failed">Failed</option>
+              </select>
+              <button class="btn btn-secondary" onclick="loadJobs()">Refresh</button>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Job ID</th>
+                  <th>Queue</th>
+                  <th>Status</th>
+                  <th>Priority</th>
+                  <th>Attempts</th>
+                  <th>Run At</th>
+                  <th>Created At</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="jobs-tbody">
+                <!-- Loaded dynamically -->
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <button class="btn btn-secondary btn-sm" id="prev-page" onclick="changeJobsPage(-1)">Previous</button>
+            <span id="page-indicator">Page 1</span>
+            <button class="btn btn-secondary btn-sm" id="next-page" onclick="changeJobsPage(1)">Next</button>
+          </div>
+        </section>
+
+        <!-- Workers View -->
+        <section id="view-workers" class="view hidden">
+          <div class="view-header">
+            <h2>Worker Monitor</h2>
+            <button class="btn btn-secondary" onclick="loadWorkers()">Refresh</button>
+          </div>
+
+          <div class="table-container">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Worker Name / ID</th>
+                  <th>Status</th>
+                  <th>Active Load (Jobs)</th>
+                  <th>Last Heartbeat</th>
+                  <th>Started At</th>
+                </tr>
+              </thead>
+              <tbody id="workers-tbody">
+                <!-- Loaded dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Submit Job View -->
+        <section id="view-submit" class="view hidden">
+          <div class="view-header">
+            <h2>Submit a New Job / Task</h2>
+          </div>
+          
+          <div class="card form-card">
+            <form id="job-submission-form" onsubmit="handleSubmitJob(event)">
+              <div class="form-group">
+                <label for="submit-queue">Target Queue</label>
+                <select id="submit-queue" required></select>
+              </div>
+
+              <div class="form-group">
+                <label for="submit-priority">Priority (higher priority runs first)</label>
+                <input type="number" id="submit-priority" value="0" min="0" max="100" required>
+              </div>
+
+              <div class="form-group">
+                <label for="submit-max-attempts">Max Retry Attempts</label>
+                <input type="number" id="submit-max-attempts" value="3" min="1" max="10" required>
+              </div>
+
+              <div class="form-group">
+                <label for="submit-payload">Payload (JSON format)</label>
+                <textarea id="submit-payload" rows="5" required>{
+  "duration": 1000,
+  "fail": false,
+  "error_message": "External API Timeout"
+}</textarea>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group col">
+                  <label for="submit-delay-sec">Run Delay (seconds, optional)</label>
+                  <input type="number" id="submit-delay-sec" value="0" min="0">
+                </div>
+                <div class="form-group col">
+                  <label for="submit-cron">Cron Expression (optional recurring)</label>
+                  <input type="text" id="submit-cron" placeholder="*/5 * * * *">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="submit-idempotency">Idempotency Key (optional)</label>
+                <input type="text" id="submit-idempotency" placeholder="tx_invoice_9988">
+              </div>
+
+              <button type="submit" class="btn btn-primary">Submit Job to Queue</button>
+            </form>
+            <div id="submit-status" class="status-message hidden"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- CREATE QUEUE MODAL -->
+  <div id="queue-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Create New Job Queue</h3>
+        <span class="close-btn" onclick="hideCreateQueueModal()">&times;</span>
+      </div>
+      <form id="create-queue-form" onsubmit="handleCreateQueue(event)">
+        <div class="form-group">
+          <label for="queue-name">Queue Name</label>
+          <input type="text" id="queue-name" required placeholder="invoice-processing">
+        </div>
+        <div class="form-group">
+          <label for="queue-concurrency">Concurrency Limit</label>
+          <input type="number" id="queue-concurrency" value="5" min="1" max="100" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Create Queue</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- JOB DETAIL DRAWER -->
+  <div id="job-drawer" class="drawer hidden">
+    <div class="drawer-header">
+      <h3>Job Details</h3>
+      <span class="close-btn" onclick="closeJobDrawer()">&times;</span>
+    </div>
+    <div class="drawer-body">
+      <div class="drawer-section">
+        <h4>Job Properties</h4>
+        <table class="detail-table">
+          <tr><th>ID:</th><td id="det-id"></td></tr>
+          <tr><th>Queue:</th><td id="det-queue"></td></tr>
+          <tr><th>Status:</th><td><span id="det-status" class="badge"></span></td></tr>
+          <tr><th>Priority:</th><td id="det-priority"></td></tr>
+          <tr><th>Attempts:</th><td id="det-attempts"></td></tr>
+          <tr><th>Run At:</th><td id="det-runat"></td></tr>
+        </table>
+      </div>
+
+      <div class="drawer-section">
+        <h4>Payload (JSON)</h4>
+        <pre><code id="det-payload">{}</code></pre>
+      </div>
+
+      <div class="drawer-section">
+        <h4>Execution Audit Timeline</h4>
+        <div id="det-timeline" class="timeline">
+          <!-- Loaded dynamically -->
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <h4>Execution Logs</h4>
+        <div id="det-logs" class="log-viewer">
+          <!-- Loaded dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

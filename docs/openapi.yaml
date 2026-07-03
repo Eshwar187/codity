@@ -1,0 +1,321 @@
+openapi: 3.0.3
+info:
+  title: Distributed Job Scheduling Platform API
+  description: API contract for the distributed job scheduling platform with queue priority, concurrency limits, and retry backoff.
+  version: 1.0.0
+servers:
+  - url: /api/v1
+paths:
+  /auth/register:
+    post:
+      summary: Onboard a new tenant user and project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - org_name
+                - project_name
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                org_name:
+                  type: string
+                project_name:
+                  type: string
+      responses:
+        '201':
+          description: Registration successful, returns user info and project API Key
+        '409':
+          description: User already exists
+
+  /auth/login:
+    post:
+      summary: Authenticate, returns JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Login successful, returns JWT
+        '401':
+          description: Invalid email or password
+
+  /projects:
+    post:
+      summary: Create a project
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '201':
+          description: Project created successfully
+
+  /projects/{id}/queues:
+    post:
+      summary: Create a queue
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                concurrency_limit:
+                  type: integer
+                  default: 5
+                retry_policy_id:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Queue created successfully
+
+  /queues/{id}:
+    patch:
+      summary: Update config, pause, or resume a queue
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                is_paused:
+                  type: boolean
+                concurrency_limit:
+                  type: integer
+                retry_policy_id:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Queue configuration updated successfully
+
+  /queues/{id}/stats:
+    get:
+      summary: Get queue execution and throughput statistics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Statistics details returned
+
+  /queues/{id}/jobs:
+    post:
+      summary: Submit a job (immediate, delayed, scheduled/recurring, or batch)
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/JobSubmission'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/JobSubmission'
+      responses:
+        '201':
+          description: Job created or returns existing on idempotency conflict
+
+  /jobs/{id}:
+    get:
+      summary: Get job detail and execution audit history
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Job details with attempt history and logs
+
+  /jobs/{id}/retry:
+    post:
+      summary: Manually requeue a failed/DLQ job
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Job requeued successfully
+
+  /jobs:
+    get:
+      summary: Paginated, filterable job explorer feed
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: queue_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: List of jobs returned
+
+  /workers/{id}/heartbeat:
+    post:
+      summary: Record worker heartbeat and loads
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                status:
+                  type: string
+                load:
+                  type: integer
+      responses:
+        '200':
+          description: Heartbeat recorded
+
+  /workers:
+    get:
+      summary: List registered worker nodes and metrics
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Worker status list returned
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ApiKeyAuth:
+      type: http
+      scheme: bearer
+      description: API Key generated per Project
+  schemas:
+    JobSubmission:
+      type: object
+      properties:
+        payload:
+          type: object
+        priority:
+          type: integer
+          default: 0
+        run_at:
+          type: string
+          format: date-time
+        idempotency_key:
+          type: string
+        max_attempts:
+          type: integer
+          default: 3
+        cron:
+          type: string
+          description: Cron expression for recurring scheduled jobs
